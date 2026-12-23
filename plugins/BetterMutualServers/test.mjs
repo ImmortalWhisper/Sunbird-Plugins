@@ -14,7 +14,7 @@ const other = "1123456789012345679";
 const key = id => id.padStart(20, "0");
 const reply = (body, status = 200) => ({ ok: status === 200, status, json: () => body });
 
-function start(t, responses = [], hasUserMenu = true) {
+function start(t, responses = [], hasUserMenu = true, native = true, inline = native) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   for (const table of ["meta", "guilds", "members", "users", "relationships"]) {
@@ -24,7 +24,11 @@ function start(t, responses = [], hasUserMenu = true) {
   put("meta", "me", { id: me });
   const calls = [], panels = [];
   let menu, switchUser, unload, queries = 0;
+  const cards = [], layouts = [];
+  let wake, targets = [];
   const phoenix = {
+    here: () => ({userId: me}),
+    sleep: () => new Promise(resolve => { wake = resolve; }),
     onUnload(fn) { unload = fn; },
     onAccountSwitch(fn) { switchUser = fn; },
     stores: { async sql(sql, ...args) { queries++; return db.prepare(sql).all(...args); } },
@@ -35,10 +39,18 @@ function start(t, responses = [], hasUserMenu = true) {
         menu = options;
       },
       addMessageAction(options) { menu = options; },
-      showFloatingPanel(options) {
+      ...(native ? {
+        setProfileCardLayout() { return true; },
+      } : {}),
+      ...(inline ? {
+        setMutualServerCardLayout(o) { layouts.push(o); return true; },
+        mutualServerCardTargets() { return targets; },
+        setMutualServerCards(rows) { cards.push(rows); return true; },
+      } : {}),
+      openPage(options) {
         const panel = {
           ...options,
-          update(view) { Object.assign(this, view); return true; },
+          replaceSections(view) { Object.assign(this, view); return true; },
           close() { this.closed = true; }
         };
         panels.push(panel);
@@ -49,11 +61,13 @@ function start(t, responses = [], hasUserMenu = true) {
   runInNewContext(source, { phoenix });
   const current = () => panels.at(-1);
   return {
-    menu, panels, current, put, calls, switchUser, unload, queries: () => queries,
+    menu, panels, current, put, calls, switchUser, unload, cards, layouts,
+    async show(rows) { targets = rows; await tick(); wake(); await tick(); },
+    queries: () => queries,
     open(target = user, account = me) { menu.onPress({ id: target, currentUserId: account }); },
     text: () => JSON.stringify(current()),
     click(label) {
-      const button = current().sections.flatMap(section => section.buttons || []).find(btn => btn.label === label);
+      const button = current().sections.flatMap(section => section.buttons || section.items || []).find(btn => btn.label === label);
       assert.ok(button, "Missing action " + label);
       button.onPress();
     },
@@ -80,8 +94,11 @@ test("restricts cache reads to listed guilds and selected member, orders roles a
   app.open();
   await tick();
   assert.deepEqual(app.calls, [`/users/${user}/profile?with_mutual_guilds=true&with_mutual_friends=false`]);
-  assert.match(app.text(), /Orchid.*2021-01-01.*@Admin.*@Helper.*Lilac.*2025-09-20.*@Coach/);
-  assert.doesNotMatch(app.text(), /Unrelated|2020-01-01/);
+  assert.match(app.text(), /Orchid.*Lilac.*Jan 1, 2021.*Admin.*Helper/);
+  assert.doesNotMatch(app.text(), /Unrelated|Jan 1, 2020|Coach/);
+  app.click("Lilac");
+  assert.match(app.text(), /Sep 20, 2025.*Coach/);
+  assert.doesNotMatch(app.text(), /Helper/);
   app.search("coach");
   assert.match(app.text(), /Lilac/);
   assert.doesNotMatch(app.text(), /Orchid/);
@@ -98,7 +115,7 @@ test("uncached server resolves on demand with microsecond timestamps and role ID
   app.click("Load member details");
   await tick();
   assert.deepEqual(app.calls.slice(1), [`/guilds/${id}/members/${user}`, `/guilds/${id}`]);
-  assert.match(app.text(), /North.*River.*2023-10-12 UTC.*@Member/);
+  assert.match(app.text(), /North.*River.*Oct 12, 2023.*Member/);
 });
 
 test("rejects bad targets, invalid guilds and mismatched cache accounts", async t => {
@@ -117,12 +134,12 @@ test("rejects bad targets, invalid guilds and mismatched cache accounts", async 
   assert.equal(app.calls.length, 2);
 });
 
-test("paginates and searches without extra requests", async t => {
+test("selects and searches without extra requests", async t => {
   const app = start(t, [profile("1","2","3","4","5","6")]);
   app.open();
   await tick();
-  app.click("Next");
-  assert.match(app.text(), /Page 2 of 2.*Server 6/);
+  app.click("Server 6");
+  assert.match(app.text(), /Server 6","selected":true/);
   app.search("3");
   assert.match(app.text(), /Server 3/);
   assert.equal(app.calls.length, 1);
@@ -170,4 +187,52 @@ test("discarding a panel suppresses stale member replies and further lookups", a
   assert.equal(app.panels[0].closed, true);
   assert.match(app.text(), new RegExp(other));
   assert.equal(app.calls.length, 3);
+});
+
+test("renders only requested mutual rows, with role color, and clears on switch or unload", async t => {
+  const app = start(t);
+  app.put("guilds", key(id), { roles: [
+    {id: role, name:"Guide", position:5, colors:{primary_color:0xabc123}},
+    {id:"5", name:"Helper", position:2}
+  ] });
+  app.put("members", key(id) + ":" + key(user), {joined_at_ms:1609459200000, roles:["5",role,id]});
+  const target = {userId:user, guildId:id};
+  await app.show([target, target, {userId:me, guildId:other}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.cards.at(-1))), [
+    {...target, joined:"Joined Jan 1, 2021", role:"Guide  +1", color:0xabc123}
+  ]);
+  await app.show([target, target, {userId:me, guildId:other}]);
+  assert.equal(app.queries(), 1);
+  app.switchUser();
+  assert.equal(app.cards.at(-1).length, 0);
+  app.put("meta","me",{id:other});
+  await app.show([target]);
+  assert.equal(app.cards.at(-1).length, 0);
+  app.unload();
+  assert.equal(Object.keys(app.layouts.at(-1)).length, 0);
+  assert.equal(app.calls.length, 0);
+});
+
+test("older builds get a native server picker without inline cards", async t => {
+  const app = start(t, [profile(id,other)], true, false);
+  app.open(); await tick();
+  const picker = app.current().sections.find(section => section.type === "select");
+  assert.equal(picker.value,id);
+  picker.onChange(other);
+  assert.equal(app.current().sections.find(section => section.type === "select").value,other);
+  assert.equal(app.cards.length,0);
+  assert.equal(app.layouts.length,0);
+});
+
+test("the two-pane viewer works when the inline API is absent", async t => {
+  const app = start(t, [profile(id, other)], true, true, false);
+  app.open();
+  await tick();
+  assert.equal(app.panels.length, 1);
+  assert.equal(app.current().sections.find(s => s.type === "panes").items.length, 2);
+  assert.equal(app.cards.length, 0);
+  assert.equal(app.layouts.length, 0);
+  app.current().replaceSections = () => false;
+  app.search("none");
+  assert.equal(app.panels.length, 1);
 });

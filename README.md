@@ -2,7 +2,11 @@
 
 Windows x64 plugins for Sunbird. Each of the 34 projects has a [separate folder](plugins) with source, setup instructions and tests or build information. The tables also cover existing catalog options and requests that could not be reproduced.
 
-**[Download the 17 standalone plugins](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/Sunbird-Windows-stable.zip)** · [All builds, including experiments](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/Sunbird-Windows-plugins.zip) · [Individual files and checksums](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/tag/windows-2026.12.22)
+**[Original ZIP with 17 plugins](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/Sunbird-Windows-stable.zip)** · [All builds, including experiments](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/Sunbird-Windows-plugins.zip) · [Individual files and checksums](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/tag/windows-2026.12.22)
+
+## Profile plugins v2
+
+[FriendsSince](plugins/FriendsSince) uses Discord's own dates. [BetterMutualServers](plugins/BetterMutualServers) opens a native details dialog. **Side-by-side dates and the two-pane viewer require [Sunbird #950](https://github.com/sunbird-tools/sunbird/pull/950) on Windows x64 Phoenix 2.0.101989.** The [inline server row proposal](https://github.com/sunbird-tools/sunbird/pull/951) is unfinished. The ZIPs above still contain the earlier versions. The compatibility counts describe those original offline checks.
 
 ## Install
 
@@ -17,21 +21,21 @@ Windows x64 plugins for Sunbird. Each of the 34 projects has a [separate folder]
 | [Stable v0.8.7](https://github.com/sunbird-tools/sunbird/releases/tag/v0.8.7) · 8e0c24c29 | 2.0.101652 | 17 |
 | [Prerelease 3b302f745](https://github.com/sunbird-tools/sunbird/tree/3b302f7453b153f6c09f8a2223ecf631cc49bb5b) | 2.0.101989 | 17 |
 
-The same 17 plugins use APIs available on both builds. The stable ZIP contains only those plugins. Additional options below cover helpers, limited features and existing catalog entries. [Full compatibility report and test notes](Sunbird-compatibility.csv)
+The original 17 plugins passed offline checks on both builds. The stable ZIP contains only those plugins. Additional options below cover helpers, limited features and existing catalog entries. [Full compatibility report and test notes](Sunbird-compatibility.csv)
 
-Tests used both Sunbird runtime revisions offline. Each installer accepted 35 of 38 plugin files, including some that still need an additional runtime feature. Eleven WebAssembly files passed start, stop and restart checks on both Windows simulators. JavaScript parsing and local tests do not confirm live Discord behavior. No signed-in Discord account was used.
+Tests used both Sunbird runtime revisions offline. Each installer accepted 35 of 38 plugin files, including some that still need an additional runtime feature. Eleven WebAssembly files passed start, stop and restart checks on both Windows simulators. JavaScript parsing and local tests do not confirm live Discord behavior. The original checks used no signed-in account. See the v2 plugin folders for live test results.
 
 
-## Standalone plugins for both builds
+## Plugins from the original standalone bundle
 
 | Plugin | Stable | Prerelease | Scope | Files and reviews |
 | --- | --- | --- | --- | --- |
 | [BetterForwards](plugins/BetterForwards) | Compatible | Compatible | Review one forward, choose media, change channels or forward silently. Live sending remains untested. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/BetterForwards.js) |
-| [BetterMutualServers](plugins/BetterMutualServers) | Compatible | Compatible | Search mutual servers, roles and join dates from the user menu. Fetch missing details on demand. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/BetterMutualServers.js) |
+| [BetterMutualServers](plugins/BetterMutualServers) | Dialog only | Dialog only | Native server picker with join dates and roles. Two-pane viewer requires #950. Inline cards pending. | [v2 download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/profile-cards-v2.0.0/BetterMutualServers.js) · [#950](https://github.com/sunbird-tools/sunbird/pull/950) |
 | [BetterSearch](plugins/BetterSearch) | Compatible | Compatible | Apply 13 search filters from settings or the picker. No native inline autocomplete. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/BetterSearch.js) |
 | [DirectFileDownload](plugins/DirectFileDownload) | Compatible | Compatible | Choose a message attachment and use Save As. Up to 64 MiB. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/direct-file-download.wasm) |
 | [DuplicateCategory](plugins/DuplicateCategory) | Compatible | Compatible | Review and duplicate an empty category with its permission overwrites. Channels aren’t copied. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/DuplicateCategory.js) |
-| [FriendsSince](plugins/FriendsSince) | Compatible | Compatible | Show friendship dates for your own cached friends. Dates can reflect the request time. No lookup of other people’s friendships. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/FriendsSince.js) |
+| [FriendsSince](plugins/FriendsSince) | Needs PR | Needs PR | Native Friends Since beside Member Since on Windows Phoenix 2.0.101989. Requires #950. | [v2 download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/profile-cards-v2.0.0/FriendsSince.js) · [#950](https://github.com/sunbird-tools/sunbird/pull/950) |
 | [Ghosted](plugins/Ghosted) | Compatible | Compatible | Identify unanswered DMs using the latest cached messages. Sunbird also shares those markers with other name views. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/ghosted.js) |
 | [JumpToTop](plugins/JumpToTop) | Compatible | Compatible | Jump to the first readable message from the toolbar or message menu. Windows must route Discord links to Phoenix. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/JumpToTop.js) |
 | [MessageClickActions](plugins/MessageClickActions) | Compatible | Compatible | Configure message click actions. Check the settings before enabling optional delete gestures. | [Download](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/message-click-actions.wasm) |

@@ -1,11 +1,11 @@
-// @description See a user's roles and join dates in your mutual servers from their context menu.
-// @version 1.0.0
+// @description View mutual servers, join dates and ranked roles in a native Discord dialog.
+// @version 2.0.0
 // @author ImmortalWhisper
 // @platform windows-x86_64
 // @permissions discord-read gateway
 
 (() => {
-  type Role = { id: string; name: string; position: number };
+  type Role = { id: string; name: string; position: number; color?: number };
   type Member = { user?: { id: string }; nick?: string | null; joined_at?: string; roles?: string[] };
   type Server = {
     id: string;
@@ -48,7 +48,8 @@
          FROM json_each(CAST(m.v AS TEXT), '$.roles')) END AS assigned,
       (SELECT json_group_array(json_object(
           'id', coalesce(CAST(r.value ->> '$.id' AS TEXT), CAST(r.key AS TEXT)),
-          'name', r.value ->> '$.name', 'position', r.value ->> '$.position'))
+          'name', r.value ->> '$.name', 'position', r.value ->> '$.position',
+          'color', coalesce(nullif(r.value ->> '$.colors.primary_color',0), r.value ->> '$.color')))
         FROM json_each(CAST(g.v AS TEXT), '$.roles') r) AS roles
     FROM guilds g LEFT JOIN members m ON m.k = g.k || ':' || ?
     WHERE g.k IN (SELECT value FROM json_each(?))
@@ -80,66 +81,170 @@
     return "Could not load details. Try again later.";
   }
 
-  let active: Phoenix.FloatingPanelHandle | undefined;
+  // Desktop builds before the profile card API can still open a native page.
+  type Target = { userId: string; guildId: string };
+  type Card = Target & { joined: string; role: string; color?: number };
+  type Line = { text: string; style?: "label" | "heading" | "muted"; dot?: number };
+  type Panes = { type: "panes"; items: {label:string; selected:boolean; onPress():void}[]; lines: Line[] };
+  type Page = { title: string; sections: (Phoenix.PageSection | Panes)[] };
+  type Handle = { close():void; replaceSections?(page:Page):boolean };
+  const ui = phoenix.ui as unknown as {
+    setProfileCardLayout?(options: {inlineDates?:boolean}): boolean;
+    setMutualServerCardLayout?(options: {mutualServers?:boolean}): boolean;
+    mutualServerCardTargets?(): Target[];
+    setMutualServerCards?(details: Card[]):boolean;
+    openPage(page:Page):Handle;
+  };
+  function assignedRoles(s: Server) {
+    const rank = (id: string) => s.roles.get(id)?.position ?? -1;
+    return [...new Set(s.assigned || [])].filter(id => id !== s.id)
+      .sort((a,b) => rank(b) - rank(a) || a.length - b.length || a.localeCompare(b))
+      .map(id => s.roles.get(id) || {id, name: "Unknown role", position: -1, color: undefined});
+  }
+  function loadRow(s: Server, row: Cached) {
+    s.name = label(row.name);
+    s.joined = date(row.joined);
+    s.roles = roleMap(JSON.parse(row.roles));
+    if (row.assigned) s.assigned = JSON.parse(row.assigned).filter(valid);
+  }
+  function roleColor(role: Role) {
+    return role.color && Number.isInteger(role.color) && role.color > 0 && role.color <= 0xffffff
+      ? role.color : undefined;
+  }
+  function shortDate(day: string) {
+    const [year,month,d] = day.split("-");
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return months[Number(month)-1] + " " + Number(d) + ", " + year;
+  }
+  let stopped = false, generation = 0, last = "", expires = 0;
+  const native = typeof ui.setProfileCardLayout === "function";
+  const inline = !!(ui.mutualServerCardTargets && ui.setMutualServerCards &&
+    ui.setMutualServerCardLayout?.({mutualServers: true}));
+
+  async function syncCards() {
+    const ticket = generation;
+    const me = phoenix.here?.().userId;
+    const targets = ui.mutualServerCardTargets?.() || [];
+    const groups = new Map<string, Set<string>>();
+    if (valid(me)) for (const {userId, guildId} of targets) {
+      if (!valid(userId) || !valid(guildId) || userId === me) continue;
+      const guilds = groups.get(userId) || new Set<string>();
+      guilds.add(key(guildId));
+      groups.set(userId, guilds);
+    }
+    const signature = JSON.stringify([me, targets]);
+    if (last === signature && Date.now() < expires) return;
+    const current = () => !stopped && generation === ticket && phoenix.here?.().userId === me;
+    const cards: Card[] = [];
+    for (const [userId, guilds] of groups) {
+      if (!current() || !valid(me)) return;
+      const rows = await phoenix.stores.sql<Cached>(lookup, key(userId), JSON.stringify([...guilds]), me);
+      if (!current()) return;
+      for (const row of rows) {
+        if (!guilds.has(row.server)) continue;
+        const guildId = row.server.replace(/^0+/, "");
+        const s: Server = {id:guildId, name:"", nick:"", roles:new Map()};
+        loadRow(s, row);
+        const roles = assignedRoles(s);
+        if (!s.joined && !roles.length) continue;
+        const top = roles[0];
+        const chars = top ? Array.from(label(top.name)) : [];
+        const role = (chars.length > 17 ? chars.slice(0,16).join("") + "…" : chars.join("")) +
+          (roles.length > 1 ? "  +" + (roles.length - 1) : "");
+        cards.push({userId, guildId, joined:s.joined ? "Joined " + shortDate(s.joined) : "",
+          role, ...(top && roleColor(top) ? { color: roleColor(top) } : {})});
+      }
+    }
+    if (!current()) return;
+    ui.setMutualServerCards?.(cards);
+    last = signature;
+    expires = Date.now() + 15000;
+  }
+  if (inline) void (async () => {
+    while (!stopped) {
+      try { await syncCards(); }
+      catch { if (!stopped) { last = ""; ui.setMutualServerCards?.([]); } }
+      if (!stopped) await phoenix.sleep(750);
+    }
+  })();
+
+  let active: {handle?:Handle} | undefined;
   function dismiss() {
-    const panel = active;
+    const old = active;
     active = undefined;
-    panel?.close();
+    old?.handle?.close();
+  }
+  function clear() {
+    ++generation;
+    last = "";
+    dismiss();
+    if (inline) ui.setMutualServerCards?.([]);
   }
 
   async function open(user: string, account: string | null) {
-    if (!valid(user)) return;
+    if (!valid(user) || user === account) return;
     dismiss();
-    const panel = phoenix.ui.showFloatingPanel({
-      title: "Mutual servers", width: 450, maxHeight: 580,
-      sections: [{ type: "text", text: "Loading shared servers…" }],
-      onClose() { if (active === panel) active = undefined; }
-    });
+    const panel: {handle?:Handle} = {};
     active = panel;
     const servers = new Map<string, Server>();
-    const pageSize = 5;
-    let page = 0;
-    let filter = "";
-    let username = user;
-    let busy = false;
-
+    let selected = "", filter = "", username = "", busy = false;
+    function display(view: Page) {
+      if (active !== panel) return;
+      if (panel.handle?.replaceSections) {
+        if (!panel.handle.replaceSections(view)) active = undefined;
+      } else {
+        panel.handle = ui.openPage(view);
+      }
+    }
+    if (native) display({title:"Mutual Servers",sections:[{type:"text", text:"Loading servers…"}]});
     function draw() {
       if (active !== panel) return;
-      const term = filter.toLowerCase().trim();
+      const term = filter.trim().toLowerCase();
       const entries = [...servers.values()];
-      const shown = !term ? entries : entries.filter(s =>
-        [s.name, s.id, s.nick, roleNames(s)].some(field => field.toLowerCase().includes(term))
-      );
-      const sections: Phoenix.PageSection[] = [];
-      if (servers.size) sections.push({
-        type: "field", title: "Find a server, nickname or role", value: filter,
-        onInput(text) { filter = text; page = 0; draw(); }
+      const shown = entries.filter(s => !term ||
+        [s.name,s.id,s.nick,roleNames(s)].some(value => value.toLowerCase().includes(term)));
+      const sections: Page["sections"] = [];
+      const title = (username ? username + "  ·  " : "") + servers.size +
+        (servers.size === 1 ? " mutual server" : " mutual servers");
+      if (native && entries.length > 1) sections.push({
+        type:"field", title:"Search servers, nicknames and roles", value:filter,
+        onInput(value: string) { filter = value; draw(); }
       });
-      if (!shown.length) sections.push({
-        type: "text", text: servers.size ? "No matches." : "Discord returned no mutual servers."
-      });
-      const last = Math.max(0, Math.ceil(shown.length / pageSize) - 1);
-      page = Math.min(page, last);
-      if (last) {
-        const buttons: Phoenix.PageButton[] = [];
-        if (page) buttons.push({ label: "Previous", onPress() { --page; draw(); } });
-        if (page < last) buttons.push({ label: "Next", onPress() { ++page; draw(); } });
-        sections.push({ type: "buttons", title: `Page ${page + 1} of ${last + 1}`, buttons });
+      const s = shown.find(g => g.id === selected) || shown[0];
+      if (!s) {
+        sections.push({type:"text", text: entries.length ? "No matches." : "Discord returned no mutual servers."});
+        display({title,sections});
+        return;
       }
-      for (const s of shown.slice(page * pageSize, (page + 1) * pageSize)) {
-        const joined = s.joined ? "Joined " + s.joined + " UTC" : "Join date unavailable";
-        const summary = [s.nick, joined].filter(Boolean).join("  ·  ");
-        sections.push({
-          type: "text", title: s.name || "Server " + s.id,
-          text: [summary, roleNames(s), s.status].filter(Boolean).join("\n")
-        });
-        if (!busy) sections.push({ type: "buttons", buttons: [{
-          label: s.joined && s.assigned ? "Refresh member" : "Load member details",
-          onPress() { void refresh(s); }
-        }] });
+      selected = s.id;
+      const name = (g: Server) => g.name || "Server " + g.id;
+      const roles = assignedRoles(s);
+      const joined = s.joined ? shortDate(s.joined) : "Join date unavailable";
+      const lines: Line[] = [{text:name(s),style:"heading"}];
+      if (s.nick) lines.push({text:s.nick,style:"muted"});
+      lines.push({text:"Member Since",style:"label"}, {text:joined}, {text:"Roles",style:"label"});
+      for (const role of roles) lines.push({text:label(role.name),dot:roleColor(role) || 0x99aab5});
+      if (!roles.length) lines.push({text:roleNames(s),style:"muted"});
+      if (s.status) lines.push({text:s.status,style:"muted"});
+      if (native) {
+        sections.push({type:"panes",items:shown.map(g => ({
+          label:name(g),selected:g === s,onPress() { selected = g.id; draw(); }
+        })),lines});
+      } else {
+        if (entries.length > 1) sections.push({type:"select", title:"Server", value:selected,
+          options:entries.map(g=>({label:name(g),value:g.id})),
+          onChange(id: string) { selected = id; draw(); }});
+        sections.push({type:"notice",title:name(s),text:[s.nick, "Member Since", joined].filter(Boolean).join("\n")},
+          {type:"text",title:"Roles",text:roleNames(s)});
+        if (s.status) sections.push({type:"text",text:s.status});
       }
-      panel.update({ title: `${username} · ${servers.size} mutual server${servers.size === 1 ? "" : "s"}`, sections });
+      if (!busy) sections.push({type:"buttons",align:"right",buttons:[{
+        label:s.joined && s.assigned ? "Refresh member" : "Load member details",
+        onPress() { void refresh(s); }
+      }]});
+      display({title,sections});
     }
+
 
     async function refresh(s: Server) {
       if (busy || active !== panel) return;
@@ -174,7 +279,7 @@
     }
 
     function unavailable(text: string) {
-      if (active === panel) panel.update({ sections: [
+      if (active === panel) display({ title: "Mutual Servers", sections: [
         { type: "notice", title: "Mutual servers unavailable", text }
       ] });
     }
@@ -199,19 +304,22 @@
         for (const row of rows) {
           const s = servers.get(row.server);
           if (!s) continue;
-          s.name = label(row.name);
-          s.joined = date(row.joined);
-          s.roles = roleMap(JSON.parse(row.roles));
-          if (row.assigned) s.assigned = JSON.parse(row.assigned).filter(valid);
-          if (s.assigned || s.joined) s.status = "From local cache";
+          loadRow(s, row);
         }
       } catch { /* A missing cache leaves each shared server loadable by ID. */ }
     }
     draw();
   }
 
-  phoenix.onAccountSwitch(dismiss);
-  phoenix.onUnload(dismiss);
+  phoenix.onAccountSwitch(() => {
+    clear();
+    if (inline) ui.setMutualServerCardLayout?.({mutualServers:true});
+  });
+  phoenix.onUnload(() => {
+    stopped = true;
+    clear();
+    if (inline) ui.setMutualServerCardLayout?.({});
+  });
   const action = "Mutual servers & roles";
   if (phoenix.ui.addMenuAction) {
     try {

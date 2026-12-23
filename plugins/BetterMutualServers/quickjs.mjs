@@ -28,8 +28,8 @@ try {
     const phoenix = {
       ui: {
         addMenuAction(a) { action = a },
-        showFloatingPanel(view) {
-          panel = { ...view, update(next) { Object.assign(panel, next) } };
+        openPage(view) {
+          panel = { ...view, replaceSections(next) { Object.assign(panel, next); return true; } };
           return panel;
         }
       },
@@ -44,7 +44,7 @@ try {
   assert.match(run("JSON.stringify(panel.sections)"), /Load member details/);
   run('panel.sections.find(s => s.type === "buttons").buttons[0].onPress()');
   flush();
-  assert.match(run("JSON.stringify(panel.sections)"), /Test guild.*2025-02-28 UTC.*@Engineer/);
+  assert.match(run("JSON.stringify(panel.sections)"), /Test guild.*Feb 28, 2025.*@Engineer/);
   console.log("QuickJS passed the no-cache member lookup");
 } finally {
   vm.dispose();

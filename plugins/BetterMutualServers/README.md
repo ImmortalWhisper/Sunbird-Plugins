@@ -1,28 +1,29 @@
 # BetterMutualServers
 
-Right-click another user and choose **Mutual servers & roles** to see their nicknames, roles and UTC join dates in the servers you share. Search by server, nickname, role or server ID. Each page holds up to five servers.
+Open **Mutual servers & roles** from a user's context menu. The new viewer uses the same two-pane layout as Sunbird's Permissions Viewer. Select a server on the left to see the join date, nickname when available, and roles in rank order on the right. Search matches loaded server names, nicknames and role names.
 
-This is an independent implementation of [Z1xus's BetterMutualServers for Equicord](https://github.com/Equicord/Equicord/tree/main/src/equicordplugins/betterMutualServers). It targets [stock Sunbird prerelease 3b302f7](https://github.com/sunbird-tools/sunbird/tree/3b302f7453b153f6c09f8a2223ecf631cc49bb5b) on Windows x64. It uses a separate floating panel. Discord's built-in profile stays unchanged.
+## Install on Windows x64
 
-## Install
+1. Download [BetterMutualServers.js](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/profile-cards-v2.0.0/BetterMutualServers.js).
+2. In **Sunbird Settings → Plugins → + File**, select the file. Replace the earlier version if installed and enable the plugin.
+3. Right-click a user in the Friends list or a server. On builds without a user menu hook, try the menu on a message with a cached author.
 
-1. Download [BetterMutualServers.js](https://github.com/ImmortalWhisper/Sunbird-Plugins/releases/download/windows-2026.12.22/BetterMutualServers.js).
-2. In Discord Phoenix, open **Settings → Sunbird**, choose the local plugin file installer, select the downloaded JavaScript file and enable it.
-3. Right-click a name in the member list or a message author's name. If your build lacks the user menu hook, try the menu on a message with a cached author.
+The two-pane viewer requires [the Sunbird desktop change](https://github.com/sunbird-tools/sunbird/pull/950). Existing builds use a native dialog with a server dropdown. The original ZIP contains the earlier floating-panel version.
 
-## Data and limitations
+**Inline server cards are pending.** The [draft row API](https://github.com/sunbird-tools/sunbird/pull/951) still needs a reliable user and guild binding. The plugin includes a cache-only integration for that API. On today's builds the native Mutual Servers tab is unchanged.
 
-Opening the panel requests the selected user's profile with mutual servers. An empty list and a missing or inaccessible list have separate states. Only servers listed by Discord enter the panel.
+## Data and permissions
 
-The panel first checks the Phoenix cache for the selected member in those servers. Cached information can be stale. **Load member details** or **Refresh member** requests current details for one server. If a name or role definition is missing, it also requests that server's details. The plugin makes no automatic per-server requests or retries. If Discord limits access, it shows an error. Unknown roles and servers can appear as IDs. Role search covers loaded data only. The join date describes the selected user's current membership.
+Opening the viewer requests the profile's mutual server list. Only servers returned by Discord appear. **Load member details** or **Refresh member** requests the selected membership and, if needed, that server's role definitions. Discord may decline or rate-limit a request. Dates use UTC, so they can differ by one calendar day from local time.
 
-- `discord-read` allows GET requests through Sunbird. The plugin uses the [profile](https://docs.discord.food/resources/user) and [guild member and server](https://docs.discord.food/resources/guild) endpoints.
-- `gateway` provides Sunbird's read-only cache queries. The query checks the cache account against the menu's current user ID. The plugin subscribes to no gateway events. It closes its panel on account switch and unload.
-- The plugin writes no account or plugin data and contacts no external service.
+- `discord-read` allows the profile and member lookups through Sunbird.
+- `gateway` allows read-only queries against the current account's local cache. Cached roles and dates can be stale. Switching accounts or disabling the plugin clears the viewer.
+
+The plugin writes no profile data and contacts no external service.
 
 ## Build and test
 
-Use Node 24 or newer with npm. In PowerShell, from this repository, run
+Use Node 24 or newer. From this folder in PowerShell, run
 
 ```powershell
 Invoke-WebRequest "https://raw.githubusercontent.com/sunbird-tools/sunbird/3b302f7453b153f6c09f8a2223ecf631cc49bb5b/crates/runtime/phoenix.d.ts" -OutFile phoenix.d.ts
@@ -31,4 +32,4 @@ npm run build
 npm test
 ```
 
-The installable file is `dist/BetterMutualServers.js`. The build checks the TypeScript source against Sunbird's API declarations. The tests run that JavaScript with synthetic accounts, an in-memory SQLite cache and simulated Discord responses. A standalone QuickJS test exercises the no-cache path. Live rendering and requests in Discord Phoenix remain unverified.
+The installable file is `dist/BetterMutualServers.js`. The test suite uses in-memory SQLite and a standalone QuickJS VM. The desktop viewer was also checked on Windows with a friend who shared one server. Multiple servers and account changes were tested with fixtures.
