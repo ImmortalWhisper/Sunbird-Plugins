@@ -1,0 +1,13 @@
+{
+  "name": "sunbird-better-search",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --strict --alwaysStrict false --target es2020 --lib es2020 --module none --newLine lf --outFile dist/BetterSearch.js --noEmitOnError BetterSearch.ts",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "devDependencies": {
+    "quickjs-emscripten": "0.32.0",
+    "typescript": "5.9.3"
+  }
+}
