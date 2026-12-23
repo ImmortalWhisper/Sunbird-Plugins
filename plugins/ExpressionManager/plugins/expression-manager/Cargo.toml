@@ -1,0 +1,13 @@
+[package]
+name = "expression-manager"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sunbird-sdk = { path = "../../.sunbird/crates/sdk" }
+serde_json = "1"
+base64 = "0.22"

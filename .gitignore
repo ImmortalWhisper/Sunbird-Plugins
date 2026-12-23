@@ -1,3 +1,7 @@
-dist/
 node_modules/
-verify/
+target/
+.sunbird/
+.venv/
+__pycache__/
+*.pyc
+*.dll

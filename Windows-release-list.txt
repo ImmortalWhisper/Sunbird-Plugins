@@ -1,0 +1,31 @@
+Windows x64  |  Sunbird plugin compatibility
+Stable v0.8.7 (8e0c24c29) targets Discord 2.0.101652. Prerelease 3b302f745 targets 2.0.101989.
+Tested offline with Sunbird runtime source and the supplied plugin files. Live Discord behavior remains unverified.
+The lists describe the scope in Sunbird-compatibility.csv. Check each plugin’s limits before installing.
+
+STABLE V0.8.7
+Compatible (17)  •  BetterForwards, BetterMutualServers, BetterSearch, DirectFileDownload, DuplicateCategory, FriendsSince, Ghosted, JumpToTop, MessageClickActions, MessageLinkEmbeds, MessageLoggerEnhanced, NewPluginsManager, QuickMention, ShowHiddenChannels, ShowHiddenThings, WhoReacted, WhosWatching
+Catalog (3)  •  ImageZoom, PreviewMessage, ServerInfo
+Taskbar setting (1)  •  NoSystemBadge
+Standard only (1)  •  ExpressionManager
+Menu only (1)  •  ImageFilename
+Extra setup (2)  •  PictureInPicture, VoiceMessageTranscriber
+Partial (8)  •  AlwaysTrust, BetterYouTubeEmbeds, CancelFriendRequest, ClipUpload, FixSpotifyEmbeds, OpenInApp, RevealAllSpoilers, StreamerModeOn
+PR needed (7)  •  BetterUploadButton, ForceOwnerCrown, LimitlessScreenshare, NoTypingAnimation, ShowAllMessageButtons, VolumeBooster, FixCodeblockGap
+Unconfirmed (4)  •  FixImagesQuality, FixYoutubeEmbeds, SearchFix, NoOnboardingDelay
+Sticker cloning and filename hover each require a separate PR.
+
+PRERELEASE 3B302F745
+Compatible (17)  •  BetterForwards, BetterMutualServers, BetterSearch, DirectFileDownload, DuplicateCategory, FriendsSince, Ghosted, JumpToTop, MessageClickActions, MessageLinkEmbeds, MessageLoggerEnhanced, NewPluginsManager, QuickMention, ShowHiddenChannels, ShowHiddenThings, WhoReacted, WhosWatching
+Catalog (3)  •  ImageZoom, PreviewMessage, ServerInfo
+Taskbar setting (1)  •  NoSystemBadge
+Standard only (1)  •  ExpressionManager
+Menu only (1)  •  ImageFilename
+Extra setup (2)  •  PictureInPicture, VoiceMessageTranscriber
+Partial (8)  •  AlwaysTrust, BetterYouTubeEmbeds, CancelFriendRequest, ClipUpload, FixSpotifyEmbeds, OpenInApp, RevealAllSpoilers, StreamerModeOn
+PR needed (7)  •  BetterUploadButton, ForceOwnerCrown, LimitlessScreenshare, NoTypingAnimation, ShowAllMessageButtons, VolumeBooster, FixCodeblockGap
+Unconfirmed (4)  •  FixImagesQuality, FixYoutubeEmbeds, SearchFix, NoOnboardingDelay
+Sticker cloning and filename hover each require a separate PR.
+
+GITHUB PUBLICATION
+In this release (34)  •  AlwaysTrust, BetterForwards, BetterMutualServers, BetterSearch, BetterUploadButton, BetterYouTubeEmbeds, CancelFriendRequest, ClipUpload, DirectFileDownload, DuplicateCategory, ExpressionManager, FixSpotifyEmbeds, ForceOwnerCrown, FriendsSince, Ghosted, ImageFilename, JumpToTop, LimitlessScreenshare, MessageClickActions, MessageLinkEmbeds, MessageLoggerEnhanced, NewPluginsManager, NoTypingAnimation, OpenInApp, PictureInPicture, QuickMention, RevealAllSpoilers, ShowAllMessageButtons, ShowHiddenChannels, ShowHiddenThings, StreamerModeOn, VoiceMessageTranscriber, WhoReacted, WhosWatching

@@ -1,0 +1,10 @@
+.venv/
+model/
+__pycache__/
+*.wav
+*.ogg
+*.log
+dist/
+*.zip
+node_modules/
+*.pyc

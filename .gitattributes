@@ -1,1 +1,4 @@
 * text=auto eol=lf
+*.wasm binary
+*.dll binary
+*.zip binary
